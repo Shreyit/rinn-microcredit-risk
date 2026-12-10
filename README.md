@@ -77,8 +77,8 @@ individualisation and leakage-safe preprocessing as the graded notebook.
 
 **Read the table as a lender would.** The baseline's 0.80 accuracy comes with zero recall: it
 catches none of the 36 defaulters. The linear SVM leads on accuracy and ROC-AUC, but logistic
-regression is the chosen model because it outputs probabilities that can be moved by a
-cost-sensitive threshold, chosen on validation data and never on the test set.
+regression is the chosen model because it outputs probabilities whose threshold can be moved:
+the graded notebook lowers it to 0.30 so more defaulters are caught (recall 0.50 → 0.69).
 
 ### ROC curves
 
@@ -90,13 +90,13 @@ cost-sensitive threshold, chosen on validation data and never on the test set.
 
 ![Threshold trade-off for logistic regression](docs/figures/threshold_tradeoff.png)
 
-*Recall, precision and expected cost against the decision threshold; the chosen 0.17 comes from validation with a 5:1 false-negative cost.*
+*Recall and precision against the decision threshold on the validation set; the graded notebook's operating point is 0.30 (dotted), against the default 0.50 (dashed).*
 
 ### Confusion matrix at the chosen threshold
 
-![Confusion matrix for logistic regression at threshold 0.17](docs/figures/confusion_matrix.png)
+![Confusion matrix for logistic regression at threshold 0.30](docs/figures/confusion_matrix.png)
 
-*Lowering the threshold to 0.17 catches 32 of 36 test defaulters, at the price of 41 false alarms.*
+*Lowering the threshold from 0.50 to 0.30 lifts test recall from 0.50 to 0.69: 25 of 36 defaulters caught, at the price of 21 false alarms.*
 
 ### Default rate by loan-to-income
 

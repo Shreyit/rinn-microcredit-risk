@@ -26,13 +26,16 @@ from sklearn.metrics import roc_auc_score, roc_curve
 
 from rinn.config import ROOT
 from rinn.data import load_assignment
-from rinn.evaluation import choose_threshold, evaluate, results_table
+from rinn.evaluation import evaluate, results_table, threshold_curve
 from rinn.features import prepare_features
 from rinn.models import build_model_specs, fit_models, inputs_for, predict_scores
 from rinn.viz import COLORS, DARK, apply_style, despine, save
 
 FIG_DIR = ROOT / "docs" / "figures"
-FN_COST, FP_COST = 5.0, 1.0  # a missed defaulter costs five good borrowers
+# The graded notebook (notebooks/01_section_III_submission.ipynb) moves the
+# logistic-regression threshold from 0.50 to 0.30, lifting test recall from
+# 0.50 to 0.69. The figures use that same operating point.
+NOTEBOOK_THRESHOLD = 0.30
 THRESHOLDS = np.round(np.arange(0.05, 0.96, 0.01), 2)
 
 MODEL_ORDER = ["baseline", "logistic", "knn", "naive_bayes", "decision_tree", "svm"]
@@ -70,9 +73,8 @@ def load_results():
     # Chosen model: logistic regression. Threshold chosen on validation only.
     lr_val = val_models["logistic"]
     val_scores = lr_val.predict_proba(Xval_sc)[:, 1]
-    chosen_threshold, val_curve = choose_threshold(
-        assignment.y_val, val_scores, fn_cost=FN_COST, fp_cost=FP_COST,
-        thresholds=THRESHOLDS)
+    chosen_threshold = NOTEBOOK_THRESHOLD
+    val_curve = threshold_curve(assignment.y_val, val_scores, thresholds=THRESHOLDS)
 
     chosen_pred = (test_scores["logistic"] >= chosen_threshold).astype(int)
     chosen_row = evaluate(assignment.y_test, chosen_pred, test_scores["logistic"])
@@ -136,16 +138,6 @@ def figure_threshold(results) -> None:
     ax.set_ylabel("Score")
     ax.set_title("Logistic regression: threshold trade-off (validation set)")
 
-    ax2 = ax.twinx()
-    ax2.plot(curve["threshold"], curve["cost"] * 100, color=COLORS["decision_tree"],
-             linewidth=2.2, linestyle="--", label="Expected cost per 100 loans")
-    ax2.set_ylabel("Expected cost per 100 loans (cost units)", color=COLORS["decision_tree"])
-    ax2.tick_params(axis="y", colors=COLORS["decision_tree"])
-    ax2.set_ylim(0, max(curve["cost"] * 100) * 1.08)
-    ax2.grid(False)
-    ax2.spines["top"].set_visible(False)
-    ax2.spines["right"].set_color("#d0d0d0")
-
     ax.axvline(t, color="#333333", linewidth=1.2, linestyle=":")
     ax.annotate(f"chosen  {t:.2f}",
                 xy=(t, 0.03), xytext=(t + 0.035, 0.08),
@@ -157,16 +149,13 @@ def figure_threshold(results) -> None:
     handles = [
         Line2D([], [], color=COLORS["logistic"], lw=2.2, label="Recall"),
         Line2D([], [], color=COLORS["knn"], lw=2.2, label="Precision"),
-        Line2D([], [], color=COLORS["decision_tree"], lw=2.2, linestyle="--",
-               label="Expected cost per 100 loans"),
     ]
     ax.legend(handles=handles, loc="center right", fontsize=8.5)
     despine(ax)
 
     note = (f"at threshold {t:.2f}: recall {chosen['recall']:.3f}, "
             f"precision {chosen['precision']:.3f}, {int(chosen['flagged'])} of 144 "
-            f"validation loans flagged\ncost assumes a missed defaulter costs "
-            f"{FN_COST:.0f}x a wrongly refused good borrower")
+            f"validation loans flagged (operating point from the graded notebook)")
     fig.text(0.01, 0.01, note, fontsize=8, color="#555555", ha="left", va="bottom")
     save(fig, FIG_DIR / "threshold_tradeoff.png")
 
@@ -225,7 +214,7 @@ def figure_confusion(results) -> None:
 
     fig.text(0.01, 0.01,
              f"recall {row['recall']:.3f}  ·  precision {row['precision']:.3f}  ·  "
-             f"accuracy {row['accuracy']:.3f}  ·  cost ratio {FN_COST:.0f}:1",
+             f"accuracy {row['accuracy']:.3f}",
              fontsize=8, color="#555555", ha="left", va="bottom")
     fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04).ax.tick_params(labelsize=8)
     save(fig, FIG_DIR / "confusion_matrix.png")
@@ -345,8 +334,7 @@ def main() -> None:
     shown.insert(0, "model", [model_label(k, results["specs"]) for k in MODEL_ORDER])
     print("Test-set metrics (threshold 0.50):")
     print(shown.round(4).to_string(index=False))
-    print(f"\nChosen cost-sensitive threshold: {results['chosen_threshold']:.2f} "
-          f"(validation, FN:FP = {FN_COST:.0f}:1)")
+    print(f"\nOperating threshold (graded notebook): {results['chosen_threshold']:.2f}")
     chosen = results["chosen_row"]
     print("Test confusion matrix at that threshold: "
           f"TN={chosen['tn']} FP={chosen['fp']} FN={chosen['fn']} TP={chosen['tp']}")
