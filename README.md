@@ -62,16 +62,59 @@ flowchart TD
 
 ## <img src="docs/assets/icons/results.svg" width="20" height="20" align="top" alt=""> Results
 
-> *Populated once Section III is complete.*
+Metrics are measured on the **180-loan test set** (36 defaults) at the default 0.50 threshold.
+Every value is recomputed by `make figures` from the same seeded master data, roll-number
+individualisation and leakage-safe preprocessing as the graded notebook.
 
 | Model | Accuracy | Precision | Recall | Specificity | F1 | ROC-AUC |
 |---|---:|---:|---:|---:|---:|---:|
-| Majority baseline | — | — | — | — | — | — |
-| Logistic regression | — | — | — | — | — | — |
-| KNN (K = 9) | — | — | — | — | — | — |
-| Gaussian NB | — | — | — | — | — | — |
-| Decision tree (depth 4) | — | — | — | — | — | — |
-| Linear SVM | — | — | — | — | — | — |
+| Majority baseline | 0.8000 | 0.0000 | 0.0000 | 1.0000 | 0.0000 | 0.5000 |
+| Logistic regression | 0.8389 | 0.6207 | 0.5000 | 0.9236 | 0.5538 | 0.8877 |
+| KNN (K = 9) | 0.7889 | 0.4444 | 0.2222 | 0.9306 | 0.2963 | 0.7728 |
+| Gaussian NB | 0.7611 | 0.3333 | 0.1944 | 0.9028 | 0.2456 | 0.7876 |
+| Decision tree (depth 4) | 0.7944 | 0.4828 | 0.3889 | 0.8958 | 0.4308 | 0.7477 |
+| Linear SVM | 0.8500 | 0.6800 | 0.4722 | 0.9444 | 0.5574 | 0.8924 |
+
+**Read the table as a lender would.** The baseline's 0.80 accuracy comes with zero recall: it
+catches none of the 36 defaulters. The linear SVM leads on accuracy and ROC-AUC, but logistic
+regression is the chosen model because it outputs probabilities whose threshold can be moved:
+the graded notebook lowers it to 0.30 so more defaulters are caught (recall 0.50 → 0.69).
+
+### ROC curves
+
+![ROC curves on the test set](docs/figures/roc_curves.png)
+
+*Test-set ROC curves: the linear SVM leads on AUC (0.892), while the baseline sits on chance.*
+
+### Threshold trade-off
+
+![Threshold trade-off for logistic regression](docs/figures/threshold_tradeoff.png)
+
+*Recall and precision against the decision threshold on the validation set; the graded notebook's operating point is 0.30 (dotted), against the default 0.50 (dashed).*
+
+### Confusion matrix at the chosen threshold
+
+![Confusion matrix for logistic regression at threshold 0.30](docs/figures/confusion_matrix.png)
+
+*Lowering the threshold from 0.50 to 0.30 lifts test recall from 0.50 to 0.69: 25 of 36 defaulters caught, at the price of 21 false alarms.*
+
+### Default rate by loan-to-income
+
+![Default rate by loan-to-income quartile](docs/figures/default_by_lti_quartile.png)
+
+*Default rate climbs from 3.2% in the lowest loan-to-income quartile to 37.6% in the highest (872 loans with reported income).*
+
+### Model comparison
+
+![Model comparison across six metrics](docs/figures/model_comparison.png)
+
+*Metric-by-metric comparison: accuracy alone ranks the do-nothing baseline above three trained models.*
+
+### Portfolio preview
+
+![Dark-mode ROC preview](docs/figures/portfolio-preview.png)
+
+*Dark-mode 1600x1000 ROC preview for the project website (`docs/figures/portfolio-preview.png`).*
 
 ## <img src="docs/assets/icons/folder.svg" width="20" height="20" align="top" alt=""> Repository structure
 
@@ -83,6 +126,7 @@ rinn-microcredit-risk/
 ├── tests/             leakage, metric, and hand-calculation tests
 ├── scripts/           word-count, verification, submission builder
 ├── results/           generated figures and tables
+├── docs/figures/      README result figures (generated)
 └── docs/assets/       README graphics
 ```
 
@@ -93,8 +137,9 @@ The full design is in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 ```bash
 git clone <repo-url> rinn-microcredit-risk && cd rinn-microcredit-risk
 make env        # create .venv with uv (Python 3.11, pinned libs)
-make test       # leakage / metric / hand-calc tests
+make test       # leakage / metric / pipeline tests
 make notebooks  # execute notebooks top-to-bottom
+make figures    # recompute metrics and build README figures
 make report     # compile LaTeX → report/written/build/main.pdf
 make all        # everything above
 ```
